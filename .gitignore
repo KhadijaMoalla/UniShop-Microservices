@@ -1,0 +1,30 @@
+﻿# Java / Maven
+**/target/
+*.class
+*.jar
+*.war
+
+# IntelliJ
+.idea/
+*.iml
+
+# Eclipse / VS Code
+.classpath
+.project
+.settings/
+.vscode/
+
+# Logs
+*.log
+
+# Secrets et configurations locales
+.env
+.env.*
+**/application-local.properties
+**/db.properties
+
+# Database credentials
+**/db.properties
+
+**/.git_backup/
+**/.git_backup/
