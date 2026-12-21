@@ -4,8 +4,12 @@ package tn.unishop.product.repository;
 import tn.unishop.product.model.Produit;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Optional;
 
@@ -50,20 +54,28 @@ public class ProduitRepository {
                 VALUES (?, ?, ?, ?, ?)
                 """;
 
-        jdbcTemplate.update(
-                sql,
-                produit.getNom(),
-                produit.getDescription(),
-                produit.getPrix(),
-                produit.getCategorie(),
-                produit.getStock()
-        );
+        KeyHolder keyHolder = new GeneratedKeyHolder();
 
-        Integer id = jdbcTemplate.queryForObject(
-                "SELECT LAST_INSERT_ID()", Integer.class
-        );
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(
+                    sql, Statement.RETURN_GENERATED_KEYS
+            );
+            ps.setString(1, produit.getNom());
+            ps.setString(2, produit.getDescription());
+            ps.setBigDecimal(3, produit.getPrix());
+            ps.setString(4, produit.getCategorie());
+            ps.setInt(5, produit.getStock());
+            return ps;
+        }, keyHolder);
 
-        produit.setId(id);
+        Number generatedId = keyHolder.getKey();
+        if (generatedId == null) {
+            throw new IllegalStateException(
+                    "Impossible de récupérer l'identifiant du produit créé."
+            );
+        }
+
+        produit.setId(generatedId.intValue());
         return produit;
     }
 
@@ -106,6 +118,16 @@ public class ProduitRepository {
                 id,
                 quantite
         ) > 0;
+    }
+
+    public boolean libererStock(int id, int quantite) {
+        String sql = """
+            UPDATE produits
+            SET stock = stock + ?
+            WHERE id = ?
+            """;
+
+        return jdbcTemplate.update(sql, quantite, id) > 0;
     }
 
 }

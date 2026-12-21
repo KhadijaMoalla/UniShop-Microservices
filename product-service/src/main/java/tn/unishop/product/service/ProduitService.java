@@ -114,4 +114,18 @@ public class ProduitService {
         return produitRepository.reserverStock(id, quantite);
     }
 
+    // Libérer une quantité de stock (annulation d'une réservation)
+    public boolean libererStock(int id, int quantite) {
+
+        if (id <= 0) {
+            throw new IllegalArgumentException("Identifiant invalide.");
+        }
+
+        if (quantite <= 0) {
+            throw new IllegalArgumentException("La quantité doit être positive.");
+        }
+
+        return produitRepository.libererStock(id, quantite);
+    }
+
 }

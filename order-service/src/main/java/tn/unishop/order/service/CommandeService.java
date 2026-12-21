@@ -68,8 +68,13 @@ public class CommandeService {
             throw new IllegalArgumentException("Produit introuvable.");
         }
 
-        if (produit.stock() < commande.getQuantite()) {
+        if (produit.stock() == null
+                || produit.stock() < commande.getQuantite()) {
             throw new IllegalArgumentException("Stock insuffisant.");
+        }
+
+        if (produit.prix() == null) {
+            throw new IllegalArgumentException("Prix du produit indisponible.");
         }
 
         // Utiliser le vrai prix du Product Service
@@ -89,7 +94,19 @@ public class CommandeService {
                 commande.getQuantite()
         );
 
-        // Enregistrer la commande
-        return commandeRepository.save(commande);
+        // Enregistrer la commande ; en cas d'échec, libérer le stock réservé
+        try {
+            return commandeRepository.save(commande);
+        } catch (RuntimeException e) {
+            try {
+                productClient.libererStock(
+                        commande.getProduitId(),
+                        commande.getQuantite()
+                );
+            } catch (RuntimeException rollbackError) {
+                e.addSuppressed(rollbackError);
+            }
+            throw e;
+        }
     }
 }

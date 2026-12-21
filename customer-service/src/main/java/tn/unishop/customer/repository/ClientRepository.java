@@ -4,8 +4,12 @@ package tn.unishop.customer.repository;
 import tn.unishop.customer.model.Client;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Optional;
 
@@ -59,21 +63,28 @@ public class ClientRepository {
             VALUES (?, ?, ?, ?, ?)
             """;
 
-        jdbcTemplate.update(
-                sql,
-                client.getNom(),
-                client.getPrenom(),
-                client.getEmail(),
-                client.getTelephone(),
-                client.getAdresse()
-        );
+        KeyHolder keyHolder = new GeneratedKeyHolder();
 
-        Integer id = jdbcTemplate.queryForObject(
-                "SELECT LAST_INSERT_ID()", Integer.class
-        );
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(
+                    sql, Statement.RETURN_GENERATED_KEYS
+            );
+            ps.setString(1, client.getNom());
+            ps.setString(2, client.getPrenom());
+            ps.setString(3, client.getEmail());
+            ps.setString(4, client.getTelephone());
+            ps.setString(5, client.getAdresse());
+            return ps;
+        }, keyHolder);
 
-        client.setId(id);
+        Number generatedId = keyHolder.getKey();
+        if (generatedId == null) {
+            throw new IllegalStateException(
+                    "Impossible de récupérer l'identifiant du client créé."
+            );
+        }
 
+        client.setId(generatedId.intValue());
         return client;
     }
 

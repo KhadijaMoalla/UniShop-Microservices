@@ -15,10 +15,23 @@ import java.util.List;
 public class ProductApiClient {
 
     private static final String GATEWAY_URL =
-            "http://localhost:8086/api/produits";
+            resoudreUrlGateway() + "/api/produits";
 
     private final HttpClient httpClient;
     private final ObjectMapper objectMapper;
+
+    private static String resoudreUrlGateway() {
+        String url = System.getProperty("unishop.gateway.url");
+        if (url == null || url.isBlank()) {
+            url = System.getenv("UNISHOP_GATEWAY_URL");
+        }
+        if (url == null || url.isBlank()) {
+            url = "http://localhost:8086";
+        }
+        return url.endsWith("/")
+                ? url.substring(0, url.length() - 1)
+                : url;
+    }
 
     public ProductApiClient() {
         this.httpClient = HttpClient.newHttpClient();

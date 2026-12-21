@@ -15,13 +15,26 @@ import java.util.Map;
 public class OrderApiClient {
 
     private static final String GATEWAY_URL =
-            "http://localhost:8086/api/commandes";
+            resoudreUrlGateway() + "/api/commandes";
 
     private final HttpClient httpClient =
             HttpClient.newHttpClient();
 
     private final ObjectMapper objectMapper =
             new ObjectMapper();
+
+    private static String resoudreUrlGateway() {
+        String url = System.getProperty("unishop.gateway.url");
+        if (url == null || url.isBlank()) {
+            url = System.getenv("UNISHOP_GATEWAY_URL");
+        }
+        if (url == null || url.isBlank()) {
+            url = "http://localhost:8086";
+        }
+        return url.endsWith("/")
+                ? url.substring(0, url.length() - 1)
+                : url;
+    }
 
     public Map<String, Object> creerCommande(
             String nom,

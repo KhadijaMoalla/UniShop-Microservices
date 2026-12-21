@@ -37,6 +37,15 @@ public class ProductClient {
                 .toBodilessEntity();
     }
 
+    public void libererStock(int id, int quantite) {
+
+        restClient.post()
+                .uri("/api/produits/{id}/liberer?quantite={quantite}",
+                        id, quantite)
+                .retrieve()
+                .toBodilessEntity();
+    }
+
     public record ProduitInfo(
             Integer id,
             String nom,

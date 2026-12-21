@@ -55,10 +55,6 @@ public class ProduitController {
             @PathVariable int id,
             @RequestBody Produit produit) {
 
-        System.out.println(">>> PUT RECU - ID = " + id);
-        System.out.println(">>> NOM = " + produit.getNom());
-        System.out.println(">>> PRIX = " + produit.getPrix());
-
         boolean modifie = produitService.modifierProduit(id, produit);
 
         if (modifie) {
@@ -97,6 +93,21 @@ public class ProduitController {
 
         return ResponseEntity.badRequest()
                 .body("Stock insuffisant ou produit introuvable.");
+    }
+
+    // POST : libérer une quantité de stock
+    @PostMapping("/{id}/liberer")
+    public ResponseEntity<String> libererStock(
+            @PathVariable int id,
+            @RequestParam int quantite) {
+
+        boolean libere = produitService.libererStock(id, quantite);
+
+        if (libere) {
+            return ResponseEntity.ok("Stock libéré avec succès.");
+        }
+
+        return ResponseEntity.notFound().build();
     }
 
 }

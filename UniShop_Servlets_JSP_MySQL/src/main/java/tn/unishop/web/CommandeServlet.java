@@ -7,17 +7,22 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import tn.unishop.dao.CommandeDAO;
-import tn.unishop.dao.ProduitDAO;
+import tn.unishop.client.ProductApiClient;
+import tn.unishop.client.OrderApiClient;
+import tn.unishop.model.Produit;
 
 import java.io.IOException;
-import java.sql.SQLException;
+import java.math.BigDecimal;
+import java.util.Map;
 
 @WebServlet("/commande")
 public class CommandeServlet extends HttpServlet {
 
-    private final ProduitDAO produitDAO = new ProduitDAO();
-    private final CommandeDAO commandeDAO = new CommandeDAO();
+    private final ProductApiClient productApiClient =
+            new ProductApiClient();
+
+    private final OrderApiClient orderApiClient =
+            new OrderApiClient();
 
     @Override
     protected void doGet(HttpServletRequest request,
@@ -27,9 +32,10 @@ public class CommandeServlet extends HttpServlet {
         try {
             int id = Integer.parseInt(request.getParameter("id"));
 
-            var produit = produitDAO.trouverParId(id);
+            Produit produit =
+                    productApiClient.trouverProduitParId(id);
 
-            if (produit.isEmpty()) {
+            if (produit == null) {
                 response.sendError(
                         HttpServletResponse.SC_NOT_FOUND,
                         "Produit introuvable."
@@ -37,24 +43,21 @@ public class CommandeServlet extends HttpServlet {
                 return;
             }
 
-            request.setAttribute("produit", produit.get());
+            request.setAttribute("produit", produit);
 
             request.getRequestDispatcher(
                     "/WEB-INF/views/commande.jsp"
             ).forward(request, response);
 
         } catch (NumberFormatException e) {
-
             response.sendError(
                     HttpServletResponse.SC_BAD_REQUEST,
                     "Identifiant invalide."
             );
-
-        } catch (SQLException e) {
-
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
             throw new ServletException(
-                    "Impossible d'ouvrir le formulaire de commande.",
-                    e
+                    "Appel au Gateway interrompu.", e
             );
         }
     }
@@ -70,7 +73,6 @@ public class CommandeServlet extends HttpServlet {
         String email = request.getParameter("email");
 
         try {
-
             int produitId = Integer.parseInt(
                     request.getParameter("produitId")
             );
@@ -79,38 +81,44 @@ public class CommandeServlet extends HttpServlet {
                     request.getParameter("quantite")
             );
 
-            // Validation du nom et de l'adresse e-mail
             if (nom == null || nom.isBlank()
                     || email == null
-                    || !email.matches(
-                    "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+                    || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+                    || quantite <= 0) {
 
-                request.setAttribute(
-                        "erreur",
-                        "Veuillez saisir un nom et une adresse e-mail valide."
-                );
-
-                request.setAttribute(
-                        "produit",
-                        produitDAO.trouverParId(produitId).orElse(null)
-                );
-
-                request.getRequestDispatcher(
-                        "/WEB-INF/views/commande.jsp"
-                ).forward(request, response);
-
+                afficherErreur(request, response,
+                        produitId,
+                        "Veuillez saisir des informations valides.");
                 return;
             }
 
-            // Enregistrement de la commande
-            int commandeId = commandeDAO.enregistrer(
-                    nom.trim(),
-                    email.trim(),
-                    produitId,
-                    quantite
-            );
+            Produit produit =
+                    productApiClient.trouverProduitParId(produitId);
 
-            request.setAttribute("commandeId", commandeId);
+            if (produit == null) {
+                response.sendError(
+                        HttpServletResponse.SC_NOT_FOUND,
+                        "Produit introuvable."
+                );
+                return;
+            }
+
+            if (quantite > produit.getStock()) {
+                afficherErreur(request, response, produitId,
+                        "Stock insuffisant.");
+                return;
+            }
+
+            Map<String, Object> resultat =
+                    orderApiClient.creerCommande(
+                            nom.trim(),
+                            email.trim(),
+                            produitId,
+                            quantite,
+                            produit.getPrix()
+                    );
+
+            request.setAttribute("commandeId", resultat.get("id"));
             request.setAttribute("nomClient", nom.trim());
 
             request.getRequestDispatcher(
@@ -118,38 +126,55 @@ public class CommandeServlet extends HttpServlet {
             ).forward(request, response);
 
         } catch (NumberFormatException e) {
-
             response.sendError(
                     HttpServletResponse.SC_BAD_REQUEST,
                     "Identifiant ou quantité invalide."
             );
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ServletException(
+                    "Appel au Gateway interrompu.", e
+            );
+        } catch (IOException | IllegalArgumentException e) {
+            afficherErreur(
+                    request, response,
+                    lireProduitId(request),
+                    "Impossible de traiter la commande : " + e.getMessage()
+            );
+        }
+    }
 
-        } catch (IllegalArgumentException | SQLException e) {
+    private void afficherErreur(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            int produitId,
+            String message
+    ) throws ServletException, IOException {
 
-            request.setAttribute("erreur", e.getMessage());
+        request.setAttribute("erreur", message);
 
-            try {
+        try {
+            request.setAttribute(
+                    "produit",
+                    productApiClient.trouverProduitParId(produitId)
+            );
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ServletException(e);
+        } catch (IOException e) {
+            log("Impossible de recharger le produit depuis le Gateway.", e);
+        }
 
-                int produitId = Integer.parseInt(
-                        request.getParameter("produitId")
-                );
+        request.getRequestDispatcher(
+                "/WEB-INF/views/commande.jsp"
+        ).forward(request, response);
+    }
 
-                request.setAttribute(
-                        "produit",
-                        produitDAO.trouverParId(produitId).orElse(null)
-                );
-
-                request.getRequestDispatcher(
-                        "/WEB-INF/views/commande.jsp"
-                ).forward(request, response);
-
-            } catch (SQLException | NumberFormatException nested) {
-
-                throw new ServletException(
-                        "Impossible de traiter la commande.",
-                        nested
-                );
-            }
+    private int lireProduitId(HttpServletRequest request) {
+        try {
+            return Integer.parseInt(request.getParameter("produitId"));
+        } catch (NumberFormatException e) {
+            return -1;
         }
     }
 }

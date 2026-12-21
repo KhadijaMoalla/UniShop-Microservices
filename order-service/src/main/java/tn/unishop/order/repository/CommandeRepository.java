@@ -4,8 +4,12 @@ package tn.unishop.order.repository;
 import tn.unishop.order.model.Commande;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Repository;
 
+import java.sql.PreparedStatement;
+import java.sql.Statement;
 import java.util.List;
 import java.util.Optional;
 
@@ -62,23 +66,30 @@ public class CommandeRepository {
             VALUES (?, ?, ?, ?, ?, ?, ?)
             """;
 
-        jdbcTemplate.update(
-                sql,
-                commande.getNomClient(),
-                commande.getEmailClient(),
-                commande.getProduitId(),
-                commande.getQuantite(),
-                commande.getPrixUnitaire(),
-                commande.getMontantTotal(),
-                commande.getStatut()
-        );
+        KeyHolder keyHolder = new GeneratedKeyHolder();
 
-        Integer id = jdbcTemplate.queryForObject(
-                "SELECT LAST_INSERT_ID()", Integer.class
-        );
+        jdbcTemplate.update(connection -> {
+            PreparedStatement ps = connection.prepareStatement(
+                    sql, Statement.RETURN_GENERATED_KEYS
+            );
+            ps.setString(1, commande.getNomClient());
+            ps.setString(2, commande.getEmailClient());
+            ps.setInt(3, commande.getProduitId());
+            ps.setInt(4, commande.getQuantite());
+            ps.setBigDecimal(5, commande.getPrixUnitaire());
+            ps.setBigDecimal(6, commande.getMontantTotal());
+            ps.setString(7, commande.getStatut());
+            return ps;
+        }, keyHolder);
 
-        commande.setId(id);
+        Number generatedId = keyHolder.getKey();
+        if (generatedId == null) {
+            throw new IllegalStateException(
+                    "Impossible de récupérer l'identifiant de la commande créée."
+            );
+        }
 
+        commande.setId(generatedId.intValue());
         return commande;
     }
 }

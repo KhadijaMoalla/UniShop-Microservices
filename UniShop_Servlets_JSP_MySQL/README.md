@@ -1,69 +1,33 @@
-# UniShop — application Web Java sans Spring
+# UniShop – Client web JSP / Servlets
 
-Application pédagogique de vente en ligne construite avec **Jakarta Servlets, JSP/JSTL, JDBC et MySQL**, sans Spring ni Spring Boot.
+Ce module est le **client web** de l'architecture microservices UniShop (Évaluation 4).
+Les pages catalogue, recherche, détail produit et commande appellent l'**API Gateway** (`http://localhost:8086`) via `ProductApiClient` et `OrderApiClient`.
 
-## Environnement recommandé
-- JDK 17 ou supérieur
-- Apache Tomcat 11.x (compatible Jakarta Servlet 6.1)
-- Maven 3.9+
-- MySQL 8.x
+## Prérequis
 
-## Fonctionnalités
-- Consultation du catalogue
-- Recherche par nom ou catégorie
-- Consultation d'un produit
-- Passage d'une commande avec nom, e-mail et quantité
-- Enregistrement transactionnel de la commande et de ses lignes
-- Vérification et mise à jour du stock
+- Les microservices `product-service` (8083), `order-service` (8084), `customer-service` (8085) et `gateway-service` (8086) doivent être démarrés.
+- JDK 17+, Maven 3.9+, Tomcat 11.x.
+- La Gateway est configurable avec `-Dunishop.gateway.url=...` ou la variable d'environnement `UNISHOP_GATEWAY_URL` (valeur par défaut : `http://localhost:8086`).
 
-## 1. Créer la base de données
-Dans MySQL Workbench ou un client MySQL, exécuter le script `database/unishop_db.sql`.
-Le script crée `unishop_db` et insère des produits de démonstration.
-
-## 2. Configurer la connexion
-Modifier `src/main/resources/db.properties` :
-
-```properties
-db.url=jdbc:mysql://localhost:3306/unishop_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-db.user=unishop_user
-db.password=CHANGE_ME
-```
-
-Créer un utilisateur MySQL dédié (recommandé) et lui accorder les droits nécessaires sur `unishop_db`. Ne pas utiliser le compte administrateur root dans une installation réelle.
-
-## 3. Construire le WAR
-Depuis le dossier contenant `pom.xml` :
+## Construire et déployer
 
 ```bash
 mvn clean package
 ```
 
-Le fichier généré est `target/UniShop.war`.
-La première construction nécessite une connexion Internet pour télécharger les dépendances Maven si elles ne sont pas déjà en cache.
+Copier `target/UniShop.war` dans `TOMCAT_HOME/webapps`, démarrer Tomcat puis ouvrir :
 
-## 4. Déployer sur Tomcat
-Copier `target/UniShop.war` dans le dossier `webapps` de Tomcat, démarrer Tomcat, puis ouvrir :
-
-`http://localhost:8080/UniShop/produits`
-
-Sur Windows, Tomcat peut être démarré avec `bin\startup.bat`. Sur Linux/macOS, utiliser `bin/startup.sh`.
+- `http://localhost:8080/UniShop/produits` (adapter le port à celui de `server.xml`, par exemple `8081`).
 
 ## URL de l'application
+
 - `/produits` : catalogue
 - `/recherche?q=portable` : recherche
 - `/produit?id=1` : détail d'un produit
 - `/commande?id=1` : formulaire de commande
-- `POST /commande` : soumission de commande
+- `POST /commande` : soumission de la commande
 
-## Structure
-- `model/` : objets métier
-- `dao/` : accès SQL avec JDBC
-- `web/` : Servlets
-- `WEB-INF/views/` : JSP non accessibles directement par URL
-- `database/` : script de création et d'initialisation de la base
+## Remarque sur les anciens servlets
 
-## Notes techniques
-- Les Servlets utilisent les packages `jakarta.servlet.*` (Tomcat 10.1/11), pas les anciens `javax.servlet.*`.
-- Les JSP utilisent JSTL 3 avec l'URI `jakarta.tags.core`.
-- Les pages JSP ne contiennent pas de requêtes SQL.
-- Pour une vraie boutique, ajouter l'authentification, la protection CSRF, la validation renforcée, la gestion des erreurs et un processus de paiement sécurisé. Cette application est un support pédagogique, pas une boutique prête pour la production.
+Le module conserve des classes de l'Évaluation 2 (`dao/`, `service/`, `util/DBUtil`, `api/*ApiServlet`, `swagger-ui.html`) qui accèdent directement à la base `unishop_db`. Ils ne sont pas utilisés par les pages principales.
+Pour les utiliser, copier `src/main/resources/db.properties.example` en `db.properties` et adapter les identifiants MySQL.
